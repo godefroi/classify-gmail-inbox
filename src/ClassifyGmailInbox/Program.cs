@@ -23,20 +23,15 @@ fetch.SetAction(parse => {
 	return 0;
 });
 
-var triage = new Command("triage", "Mark senders as junk / keep / unsure in a full-screen table.") {
-	dbOption,
-};
-triage.SetAction(parse => Triage.Senders(parse.GetValue(dbOption)!));
-
 var minOption = new Option<int>("--min") {
 	Description         = "Only show groups with at least this many messages",
 	DefaultValueFactory = _ => 2,
 };
 
-var groups = new Command("groups", "Route whole subject groups (same sender domain and subject template) to paperless / obsidian / junk / keep in a full-screen table.") {
+var groups = new Command("groups", "Browse message groups, by subject template (sender domain plus normalized subject) or by sender, and copy a Gmail search for each.") {
 	dbOption, minOption,
 };
-groups.SetAction(parse => Triage.Groups(parse.GetValue(dbOption)!, parse.GetValue(minOption)));
+groups.SetAction(parse => Groups.Run(parse.GetValue(dbOption)!, parse.GetValue(minOption)));
 
 var topOption = new Option<int>("--top") {
 	Description         = "Number of largest groups to list",
@@ -53,7 +48,7 @@ templates.SetAction(parse => {
 });
 
 var root = new RootCommand("Sort a Gmail inbox into Paperless documents, Obsidian notes, and junk.") {
-	fetch, triage, groups, templates,
+	fetch, groups, templates,
 };
 
 return root.Parse(args).Invoke();

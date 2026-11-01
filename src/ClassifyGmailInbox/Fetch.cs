@@ -40,10 +40,18 @@ static class Fetch
 			MessageSummaryItems.GMailMessageId | MessageSummaryItems.GMailThreadId |
 			MessageSummaryItems.BodyStructure | MessageSummaryItems.Headers);
 
+		// Gmail can push unsolicited FETCH responses mid-request (e.g. FLAGS after the message is
+		// read elsewhere), which MailKit returns as extra summaries carrying only the changed items.
+		// Keep the complete ones, once per message.
 		var summaries = new List<IMessageSummary>(uids.Count);
+		var seen      = new HashSet<ulong>();
 		foreach (var chunk in uids.Chunk(500)) {
-			summaries.AddRange(inbox.Fetch(chunk, request));
+			summaries.AddRange(inbox.Fetch(chunk, request)
+				.Where(s => s.GMailMessageId is { } id && s.GMailThreadId is not null && s.Envelope is not null && seen.Add(id)));
 			Console.WriteLine($"Fetched {summaries.Count}/{uids.Count}");
+		}
+		if (summaries.Count != uids.Count) {
+			Console.Error.WriteLine($"Warning: {uids.Count - summaries.Count} messages had no complete fetch response and were skipped (moved or deleted during the fetch?).");
 		}
 
 		var uidValidity = inbox.UidValidity;

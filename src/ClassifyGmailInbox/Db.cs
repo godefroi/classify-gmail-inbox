@@ -32,41 +32,6 @@ static class Db
 		cmd.ExecuteNonQuery();
 	}
 
-	public static void SetSenderDecision(SqliteConnection conn, string address, string? decision)
-	{
-		using var cmd = conn.CreateCommand();
-		cmd.CommandText = decision is null
-			? "DELETE FROM sender_decisions WHERE address = $a"
-			: """
-			  INSERT INTO sender_decisions (address, decision) VALUES ($a, $d)
-			  ON CONFLICT (address) DO UPDATE SET decision = excluded.decision
-			  """;
-		cmd.Parameters.AddWithValue("$a", address);
-		if (decision is not null) {
-			cmd.Parameters.AddWithValue("$d", decision);
-		}
-		cmd.ExecuteNonQuery();
-	}
-
-	/// <summary>Sets (or with null, clears) the route of every message in a group.</summary>
-	public static void SetGroupDecision(SqliteConnection conn, string groupKey, string? route)
-	{
-		using var cmd = conn.CreateCommand();
-		// "WHERE true" disambiguates ON CONFLICT from a join clause in INSERT ... SELECT (SQLite parser quirk).
-		cmd.CommandText = route is null
-			? "DELETE FROM message_decisions WHERE gm_msgid IN (SELECT gm_msgid FROM messages WHERE group_key = $k)"
-			: """
-			  INSERT INTO message_decisions (gm_msgid, route, source, decided_at)
-			  SELECT gm_msgid, $r, 'group', strftime('%Y-%m-%dT%H:%M:%SZ', 'now') FROM messages WHERE group_key = $k AND true
-			  ON CONFLICT (gm_msgid) DO UPDATE SET route = excluded.route, source = excluded.source, decided_at = excluded.decided_at
-			  """;
-		cmd.Parameters.AddWithValue("$k", groupKey);
-		if (route is not null) {
-			cmd.Parameters.AddWithValue("$r", route);
-		}
-		cmd.ExecuteNonQuery();
-	}
-
 	// messages is rebuilt wholesale by `fetch`. The decision tables are never dropped, so verdicts
 	// survive a refetch; message_decisions is keyed on X-GM-MSGID, which Gmail keeps stable.
 	const string Tables = """
